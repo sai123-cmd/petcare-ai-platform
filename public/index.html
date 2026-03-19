@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetCare AI - 宠物智能健康监测平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+        
+        .pet-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid #667eea;
+        }
+        
+        .health-score {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: conic-gradient(#4CAF50 var(--score), #e0e0e0 var(--score));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .health-score-inner {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        
+        .activity-ring {
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        
+        .nav-item:hover {
+            background: rgba(102, 126, 234, 0.1);
+        }
+        
+        .nav-item.active {
+            background: rgba(102, 126, 234, 0.2);
+            color: #667eea;
+        }
+        
+        .alert-badge {
+            animation: bounce 1s ease infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #e0e0e0;
+        }
+        
+        .timeline-item::after {
+            content: '';
+            position: absolute;
+            left: -4px;
+            top: 4px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #667eea;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .sidebar {
+            transition: transform 0.3s ease;
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Mobile Header -->
+    <header class="lg:hidden gradient-bg p-4 flex items-center justify-between">
+        <button onclick="toggleSidebar()" class="text-white">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+        </button>
+        <h1 class="text-white font-bold">PetCare AI</h1>
+        <button class="text-white relative" onclick="showNotifications()">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+            </svg>
+            <span class="alert-badge absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">2</span>
+        </button>
+    </header>
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside class="sidebar w-64 bg-white border-r border-gray-200 hidden lg:block fixed lg:static inset-y-0 left-0 z-50">
+            <div class="p-6 border-b border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 gradient-bg rounded-xl flex items-center justify-center">
+                        <span class="text-white text-xl">🐾</span>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-gray-800">PetCare AI</h1>
+                        <p class="text-xs text-gray-500">智能健康监测</p>
+                    </div>
+                </div>
+            </div>
+            
+            <nav class="p-4 space-y-2">
+                <a href="#" class="nav-item active flex items-center space-x-3 px-4 py-3 rounded-xl" data-page="dashboard">
+                    <span>📊</span>
+                    <span>健康概览</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="pets">
+                    <span>🐶</span>
+                    <span>我的宠物</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="activity">
+                    <span>🏃</span>
+                    <span>活动监测</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="feeding">
+                    <span>🍽️</span>
+                    <span>饮食管理</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="behavior">
+                    <span>🧠</span>
+                    <span>AI行为分析</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="health">
+                    <span>💊</span>
+                    <span>健康报告</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="vet">
+                    <span>🏥</span>
+                    <span>兽医预约</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="devices">
+                    <span>📱</span>
+                    <span>智能设备</span>
+                </a>
+                <a href="#" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600" data-page="settings">
+                    <span>⚙️</span>
+                    <span>设置</span>
+                </a>
+            </nav>
+            
+            <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200">
+                <div class="bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl p-4 text-white">
+                    <p class="font-semibold">升级到专业版</p>
+                    <p class="text-xs opacity-80 mt-1">解锁更多AI功能</p>
+                    <button class="mt-2 bg-white text-purple-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-gray-100 transition">
+                        立即升级
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto pb-20 lg:pb-0">
+            <!-- Dashboard Page -->
+            <div id="page-dashboard" class="page p-6">
+                <!-- Header -->
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">健康概览</h2>
+                    <p class="text-gray-500 mt-1">实时监测爱宠健康状态</p>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-white rounded-2xl p-4 card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-3xl">🐕</span>
+                            <span class="text-xs text-green-500 font-semibold bg-green-50 px-2 py-1 rounded-full">正常</span>
+                        </div>
+                        <p class="text-gray-500 text-sm">宠物数量</p>
+                        <p class="text-2xl font-bold text-gray-800">3</p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-3xl">❤️</span>
+                            <span class="text-xs text-green-500 font-semibold bg-green-50 px-2 py-1 rounded-full">良好</span>
+                        </div>
+                        <p class="text-gray-500 text-sm">整体健康分</p>
+                        <p class="text-2xl font-bold text-gray-800">87<span class="text-sm font-normal">/100</span></p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-3xl">🔥</span>
+                            <span class="text-xs text-orange-500 font-semibold bg-orange-50 px-2 py-1 rounded-full">注意</span>
+                        </div>
+                        <p class="text-gray-500 text-sm">今日活动量</p>
+                        <p class="text-2xl font-bold text-gray-800">68<span class="text-sm font-normal">%</span></p>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 card-hover">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-3xl">⚠️</span>
+                            <span class="text-xs text-red-500 font-semibold bg-red-50 px-2 py-1 rounded-full">预警</span>
+                        </div>
+                        <p class="text-gray-500 text-sm">待处理提醒</p>
+                        <p class="text-2xl font-bold text-red-600">2</p>
+                    </div>
+                </div>
+
+                <!-- Pet Cards -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800">我的宠物</h3>
+                        <button onclick="showAddPetModal()" class="text-purple-600 hover:text-purple-700 text-sm font-semibold flex items-center space-x-1">
+                            <span>+</span>
+                            <span>添加宠物</span>
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Pet Card 1 -->
+                        <div class="bg-white rounded-2xl p-5 card-hover cursor-pointer" onclick="showPetDetail('max')">
+                            <div class="flex items-center space-x-4 mb-4">
+                                <img src="https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=150&h=150&fit=crop" 
+                                     alt="Max" class="pet-avatar">
+                                <div>
+                                    <h4 class="font-bold text-gray-800">Max</h4>
+                                    <p class="text-sm text-gray-500">金毛寻回犬 · 雄性</p>
+                                    <p class="text-xs text-gray-400">3岁2个月</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <div class="health-score" style="--score: 85%">
+                                        <div class="health-score-inner">
+                                            <span class="text-2xl font-bold text-green-600">85</span>
+                                            <span class="text-xs text-gray-400">健康分</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-gray-500">上次活动</p>
+                                    <p class="text-sm font-semibold text-gray-700">15分钟前</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between">
+                                <div class="flex items-center space-x-4">
+                                    <div class="text-center">
+                                        <p class="text-lg font-bold text-gray-800">5.2kg</p>
+                                        <p class="text-xs text-gray-500">体重</p>
+                                    </div>
+                                    <div class="text-center">
+                                        <p class="text-lg font-bold text-gray-800">45min</p>
+                                        <p class="text-xs text-gray-500">今日运动</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs text-green-500 bg-green-50 px-2 py-1 rounded-full">状态良好</span>
+                            </div>
+                        </div>
+
+                        <!-- Pet Card 2 -->
+                        <div class="bg-white rounded-2xl p-5 card-hover cursor-pointer" onclick="showPetDetail('luna')">
+                            <div class="flex items-center space-x-4 mb-4">
+                                <img src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=150&h=150&fit=crop" 
+                                     alt="Luna" class="pet-avatar">
+                                <div>
+                                    <h4 class="font-bold text-gray-800">Luna</h4>
+                                    <p class="text-sm text-gray-500">英短蓝猫 · 雌性</p>
+                                    <p class="text-xs text-gray-400">2岁6个月</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <div class="health-score" style="--score: 92%">
+                                        <div class="health-score-inner">
+                                            <span class="text-2xl font-bold text-green-600">92</span>
+                                            <span class="text-xs text-gray-400">健康分</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-gray-500">上次活动</p>
+                                    <p class="text-sm font-semibold text-gray-700">刚刚</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between">
+                                <div class="flex items-center space-x-4">
+                                    <div class="text-center">
+                                        <p class="text-lg font-bold text-gray-800">4.1kg</p>
+                                        <p class="text-xs text-gray-500">体重</p>
+                                    </div>
+                                    <div class="text-center">
+                                        <p class="text-lg font-bold text-gray-800">12min</p>
+                                        <p class="text-xs text-gray-500">今日运动</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs text-green-500 bg-green-50 px-2 py-1 rounded-full">非常健康</span>
+                            </div>
+                        </div>
+
+                        <!-- Pet Card 3 -->
+                        <div class="bg-white rounded-2xl p-5 card-hover cursor-pointer relative" onclick="showPetDetail('buddy')">
+                            <div class="absolute top-4 right-4 alert-badge">
+                                <span class="w-6 h-6 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">!</span>
+                            </div>
+                            <div class="flex items-center space-x-4 mb-4">
+                                <img src="https://images.unsplash.com/photo-1560807707-8cc77767d783?w=150&h=150&fit=crop" 
+                                     alt="Buddy" class="pet-avatar">
+                                <div>
+                                    <h4 class="font-bold text-gray-800">Buddy</h4>
+                                    <p class="text-sm text-gray-500">拉布拉多 · 雄性</p>
+                                    <p class="text-xs text-gray-400">5岁1个月</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <div class="health-score" style="--score: 72%">
+                                        <div class="health-score-inner">
+                                            <span class="text-2xl font-bold text-orange-600">72</span>
+                                            <span class="text-xs text-gray-400">健康分</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-gray-500">上次活动</p>
+                                    <p class="text-sm font-semibold text-red-600">2小时前</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between">
+                                <div class="flex items-center space-x-4">
+                                    <div class="text-center">
+                                        <p class="text-lg font-bold text-gray-800">12.8kg</p>
+                                        <p class="text-xs text-gray-500">体重</p>
+                                    </div>
+                                    <div class="text-center">
+                                        <p class="text-lg font-bold text-gray-800">20min</p>
+                                        <p class="text-xs text-gray-500">今日运动</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs text-orange-500 bg-orange-50 px-2 py-1 rounded-full">需要关注</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <!-- Activity Chart -->
+                    <div class="bg-white rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-semibold text-gray-800">活动趋势</h3>
+                            <select class="text-sm border-none bg-gray-100 rounded-lg px-3 py-1">
+                                <option>本周</option>
+                                <option>本月</option>
+                                <option>近3月</option>
+                            </select>
+                        </div>
+                        <canvas id="activityChart" height="200"></canvas>
+                    </div>
+
+                    <!-- Weight Chart -->
+                    <div class="bg-white rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-semibold text-gray-800">体重变化</h3>
+                            <select class="text-sm border-none bg-gray-100 rounded-lg px-3 py-1">
+                                <option>近6个月</option>
+                                <option>近1年</option>
+                            </select>
+                        </div>
+                        <canvas id="weightChart" height="200"></canvas>
+                    </div>
+                </div>
+
+                <!-- Alerts & Reminders -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Alerts -->
+                    <div class="bg-white rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-semibold text-gray-800">健康预警</h3>
+                            <span class="text-xs text-red-500 font-semibold">2条待处理</span>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-xl border border-red-100">
+                                <span class="text-xl">⚠️</span>
+                                <div>
+                                    <p class="font-semibold text-red-700">Buddy 体重异常增加</p>
+                                    <p class="text-sm text-red-600">较上月增加 0.8kg，建议调整饮食</p>
+                                    <p class="text-xs text-gray-500 mt-1">10分钟前</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3 p-3 bg-orange-50 rounded-xl border border-orange-100">
+                                <span class="text-xl">📢</span>
+                                <div>
+                                    <p class="font-semibold text-orange-700">Max 疫苗接种提醒</p>
+                                    <p class="text-sm text-orange-600">狂犬疫苗将于3天后到期</p>
+                                    <p class="text-xs text-gray-500 mt-1">30分钟前</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3 p-3 bg-green-50 rounded-xl border border-green-100">
+                                <span class="text-xl">✅</span>
+                                <div>
+                                    <p class="font-semibold text-green-700">Luna 健康检查完成</p>
+                                    <p class="text-sm text-green-600">本月体检各项指标正常</p>
+                                    <p class="text-xs text-gray-500 mt-1">昨天</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Reminders -->
+                    <div class="bg-white rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-semibold text-gray-800">今日计划</h3>
+                            <button class="text-purple-600 hover:text-purple-700 text-sm font-semibold">+ 添加</button>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
+                                <input type="checkbox" checked class="w-5 h-5 rounded text-purple-600">
+                                <div class="flex-1">
+                                    <p class="font-semibold text-gray-700 line-through">🐕 7:00 喂Max早餐</p>
+                                    <p class="text-xs text-gray-400">已完成</p>
+                                </div>
+                                <span class="text-xs text-gray-500">07:00</span>
+                            </div>
+                            <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
+                                <input type="checkbox" checked class="w-5 h-5 rounded text-purple-600">
+                                <div class="flex-1">
+                                    <p class="font-semibold text-gray-700 line-through">🐱 8:00 喂Luna</p>
+                                    <p class="text-xs text-gray-400">已完成</p>
+                                </div>
+                                <span class="text-xs text-gray-500">08:00</span>
+                            </div>
+                            <div class="flex items-center space-x-3 p-3 bg-purple-50 rounded-xl border-2 border-purple-200">
+                                <input type="checkbox" class="w-5 h-5 rounded text-purple-600">
+                                <div class="flex-1">
+                                    <p class="font-semibold text-purple-700">🐕 18:00 带Max散步</p>
+                                    <p class="text-xs text-purple-500">每日散步计划</p>
+                                </div>
+                                <span class="text-xs text-purple-600 font-semibold">18:00</span>
+                            </div>
+                            <div class="flex items-center space-x-3 p-3 bg-blue-50 rounded-xl">
+                                <input type="checkbox" class="w-5 h-5 rounded text-purple-600">
+                                <div class="flex-1">
+                                    <p class="font-semibold text-blue-700">💊 20:00 给Buddy喂软骨素</p>
+                                    <p class="text-xs text-blue-500">关节保健</p>
+                                </div>
+                                <span class="text-xs text-blue-600 font-semibold">20:00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Other Pages Placeholder -->
+            <div id="page-pets" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">我的宠物</h2>
+                <p class="text-gray-500">宠物档案管理页面 - 包含宠物信息编辑、疫苗记录、就医历史等功能</p>
+            </div>
+            <div id="page-activity" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">活动监测</h2>
+                <p class="text-gray-500">活动数据详情页面 - 步数统计、睡眠分析、活动轨迹等功能</p>
+            </div>
+            <div id="page-feeding" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">饮食管理</h2>
+                <p class="text-gray-500">饮食记录页面 - 喂食计划、营养分析、卡路里统计等功能</p>
+            </div>
+            <div id="page-behavior" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">AI行为分析</h2>
+                <p class="text-gray-500">AI行为识别页面 - 实时监控、行为分类、异常预警等功能</p>
+            </div>
+            <div id="page-health" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">健康报告</h2>
+                <p class="text-gray-500">健康报告页面 - 周报/月报生成、健康趋势分析、建议推送等功能</p>
+            </div>
+            <div id="page-vet" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">兽医预约</h2>
+                <p class="text-gray-500">兽医预约页面 - 在线预约、远程问诊、处方管理等功能</p>
+            </div>
+            <div id="page-devices" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">智能设备</h2>
+                <p class="text-gray-500">设备管理页面 - 智能喂食器、定位项圈、智能猫砂盆等设备连接</p>
+            </div>
+            <div id="page-settings" class="page p-6 hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">设置</h2>
+                <p class="text-gray-500">系统设置页面 - 通知设置、账户管理、数据导出等功能</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add Pet Modal -->
+    <div id="addPetModal" class="modal">
+        <div class="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden">
+            <div class="gradient-bg p-6">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xl font-bold text-white">添加新宠物</h3>
+                    <button onclick="closeAddPetModal()" class="text-white opacity-80 hover:opacity-100">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <form class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">宠物名称</label>
+                    <input type="text" placeholder="例如：Max" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">宠物类型</label>
+                    <select class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                        <option>🐕 狗</option>
+                        <option>🐱 猫</option>
+                        <option>🐰 兔子</option>
+                        <option>🐹 仓鼠</option>
+                        <option>🦜 鸟类</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">品种</label>
+                    <input type="text" placeholder="例如：金毛寻回犬" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">性别</label>
+                        <select class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                            <option>雄性</option>
+                            <option>雌性</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">年龄</label>
+                        <input type="text" placeholder="例如：2岁" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">体重 (kg)</label>
+                    <input type="number" step="0.1" placeholder="例如：5.2" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">上传照片</label>
+                    <div class="border-2 border-dashed border-gray-200 rounded-xl p-6 text-center hover:border-purple-400 cursor-pointer transition">
+                        <svg class="w-10 h-10 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <p class="text-gray-500 text-sm">点击上传宠物照片</p>
+                    </div>
+                </div>
+                <button type="button" class="w-full gradient-bg text-white py-3 rounded-xl font-semibold hover:opacity-90 transition mt-4">
+                    添加宠物
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notifications Panel -->
+    <div id="notificationsPanel" class="fixed top-0 right-0 w-80 h-full bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300">
+        <div class="p-6 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="font-bold text-gray-800">通知中心</h3>
+            <button onclick="closeNotifications()" class="text-gray-500 hover:text-gray-700">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <div class="p-4 space-y-3 overflow-y-auto h-full pb-20">
+            <div class="p-3 bg-red-50 rounded-xl border-l-4 border-red-500">
+                <p class="font-semibold text-red-700">⚠️ Buddy体重预警</p>
+                <p class="text-sm text-red-600 mt-1">体重较上月增加0.8kg</p>
+                <p class="text-xs text-gray-500 mt-1">10分钟前</p>
+            </div>
+            <div class="p-3 bg-orange-50 rounded-xl border-l-4 border-orange-500">
+                <p class="font-semibold text-orange-700">💉 Max疫苗提醒</p>
+                <p class="text-sm text-orange-600 mt-1">狂犬疫苗3天后到期</p>
+                <p class="text-xs text-gray-500 mt-1">30分钟前</p>
+            </div>
+            <div class="p-3 bg-blue-50 rounded-xl border-l-4 border-blue-500">
+                <p class="font-semibold text-blue-700">📱 新设备连接</p>
+                <p class="text-sm text-blue-600 mt-1">智能喂食器已成功连接
